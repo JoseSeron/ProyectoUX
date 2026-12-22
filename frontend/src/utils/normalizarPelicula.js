@@ -26,7 +26,14 @@ function formatearTituloCategoria(clave) {
 }
 
 function extraerTrailer(base) {
-  let trailerUrl = base.trailerUrl ?? base.trailer_url ?? null;
+  const esUrlValida = (u) =>
+    typeof u === "string" && u.startsWith("http") && !u.includes("{");
+
+  let trailerUrl = esUrlValida(base.trailerUrl)
+    ? base.trailerUrl
+    : esUrlValida(base.trailer_url)
+      ? base.trailer_url
+      : null;
   let trailerKey = base.trailerKey ?? base.trailer_key ?? null;
 
   if (typeof base.trailer === "string") {
