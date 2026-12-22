@@ -1,3 +1,5 @@
+import { guardarCatalogo, leerCatalogo } from "./catalogoCache";
+
 const BASE_URL = "https://steadily-reformist-stuffing.ngrok-free.dev";
 
 const headers = {
@@ -15,8 +17,17 @@ async function manejarRespuesta(res) {
 export const movieService = {
   // 1. Extraer Categorias -> Elvis y Aaron
   getCategories: async () => {
-    const res = await fetch(`${BASE_URL}/api/movies/categories`, { headers });
-    return await manejarRespuesta(res);
+    try {
+      const res = await fetch(`${BASE_URL}/api/movies/categories`, { headers });
+      const data = await manejarRespuesta(res);
+      guardarCatalogo(data).catch(() => {});
+      return data;
+    } catch (error) {
+      // Sin conexión: se usa el último catálogo guardado, si hay uno
+      const guardado = await leerCatalogo().catch(() => null);
+      if (guardado) return guardado;
+      throw error;
+    }
   },
 
   // 2. Extraer trailers, detalles, e imagenes de una pelicula -> Elvis y Aaron
