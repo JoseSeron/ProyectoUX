@@ -10,28 +10,18 @@ import {
 import ScreenTemplate from "../templates/ScreenTemplate";
 import Chip from "../atoms/Chip";
 import MovieCarousel from "../organisms/MovieCarousel";
-import { obtenerCatalogoInicio } from "../../services/moviesApi";
+import { movieService } from "../../services/api";
+import { normalizarCategorias } from "../../utils/normalizarPelicula";
 import { COLORES, RADIOS, ESPACIADO } from "../../styles/tokens";
-
-const FILTROS = [
-  { id: "todas", label: "Todas" },
-  { id: "nowPlaying", label: "En cartelera" },
-  { id: "upcoming", label: "Próximamente" },
-  { id: "topRated", label: "Mejor valoradas" },
-];
 
 export default function HomePage({
   favoritosIds = [],
   onSeleccionarPelicula,
   onToggleFavorito,
   onCatalogoCargado,
-  headerExtra = null, // Espacio opcional por si Aarón quiere montar su SearchBar arriba
+  headerExtra = null,
 }) {
-  const [catalogo, setCatalogo] = useState({
-    nowPlaying: [],
-    upcoming: [],
-    topRated: [],
-  });
+  const [categorias, setCategorias] = useState([]);
   const [filtroActivo, setFiltroActivo] = useState("todas");
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
@@ -40,21 +30,20 @@ export default function HomePage({
     try {
       setCargando(true);
       setError(null);
-      const data = await obtenerCatalogoInicio();
-      setCatalogo(data);
 
-      // Entrega lista única de películas cargadas en memoria para el buscador de Aarón
+      const data = await movieService.getCategories();
+      const listaCategorias = normalizarCategorias(data);
+      setCategorias(listaCategorias);
+
       if (onCatalogoCargado) {
         const mapa = new Map();
-        [...data.nowPlaying, ...data.upcoming, ...data.topRated].forEach(
-          (p) => {
-            mapa.set(p.id, p);
-          },
-        );
+        listaCategorias.forEach((cat) => {
+          cat.peliculas.forEach((p) => mapa.set(p.id, p));
+        });
         onCatalogoCargado(Array.from(mapa.values()));
       }
     } catch (err) {
-      setError(err.message || "No se pudo cargar el catálogo.");
+      setError(err.message || "No se pudo conectar con el servidor.");
     } finally {
       setCargando(false);
     }
@@ -64,7 +53,10 @@ export default function HomePage({
     cargarPeliculas();
   }, [cargarPeliculas]);
 
-  const mostrar = (clave) => filtroActivo === "todas" || filtroActivo === clave;
+  const categoriasVisibles =
+    filtroActivo === "todas"
+      ? categorias
+      : categorias.filter((c) => c.id === filtroActivo);
 
   return (
     <ScreenTemplate>
@@ -75,21 +67,29 @@ export default function HomePage({
 
       {headerExtra}
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chipsFila}
-      >
-        {FILTROS.map((f) => (
+      {categorias.length > 0 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipsFila}
+        >
           <Chip
-            key={f.id}
-            activo={filtroActivo === f.id}
-            onPress={() => setFiltroActivo(f.id)}
+            activo={filtroActivo === "todas"}
+            onPress={() => setFiltroActivo("todas")}
           >
-            {f.label}
+            Todas
           </Chip>
-        ))}
-      </ScrollView>
+          {categorias.map((cat) => (
+            <Chip
+              key={cat.id}
+              activo={filtroActivo === cat.id}
+              onPress={() => setFiltroActivo(cat.id)}
+            >
+              {cat.titulo}
+            </Chip>
+          ))}
+        </ScrollView>
+      )}
 
       {cargando ? (
         <View style={styles.centro}>
@@ -103,36 +103,21 @@ export default function HomePage({
             <Text style={styles.btnReintentarTexto}>Reintentar</Text>
           </Pressable>
         </View>
+      ) : categoriasVisibles.length === 0 ? (
+        <View style={styles.centro}>
+          <Text style={styles.estadoTexto}>No hay películas disponibles.</Text>
+        </View>
       ) : (
-        <>
-          {mostrar("nowPlaying") && (
-            <MovieCarousel
-              titulo="Now Playing"
-              peliculas={catalogo.nowPlaying}
-              favoritosIds={favoritosIds}
-              onSeleccionarPelicula={onSeleccionarPelicula}
-              onToggleFavorito={onToggleFavorito}
-            />
-          )}
-          {mostrar("upcoming") && (
-            <MovieCarousel
-              titulo="Upcoming"
-              peliculas={catalogo.upcoming}
-              favoritosIds={favoritosIds}
-              onSeleccionarPelicula={onSeleccionarPelicula}
-              onToggleFavorito={onToggleFavorito}
-            />
-          )}
-          {mostrar("topRated") && (
-            <MovieCarousel
-              titulo="Top Rated"
-              peliculas={catalogo.topRated}
-              favoritosIds={favoritosIds}
-              onSeleccionarPelicula={onSeleccionarPelicula}
-              onToggleFavorito={onToggleFavorito}
-            />
-          )}
-        </>
+        categoriasVisibles.map((cat) => (
+          <MovieCarousel
+            key={cat.id}
+            titulo={cat.titulo}
+            peliculas={cat.peliculas}
+            favoritosIds={favoritosIds}
+            onSeleccionarPelicula={onSeleccionarPelicula}
+            onToggleFavorito={onToggleFavorito}
+          />
+        ))
       )}
     </ScreenTemplate>
   );

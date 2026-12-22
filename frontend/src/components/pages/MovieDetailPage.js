@@ -7,7 +7,11 @@ import RatingBadge from "../atoms/RatingBadge";
 import Chip from "../atoms/Chip";
 import TrailerButton from "../molecules/TrailerButton";
 import ImageGallery from "../organisms/ImageGallery";
-import { obtenerDetallePelicula } from "../../services/moviesApi";
+import { movieService } from "../../services/api";
+import {
+  normalizarPelicula,
+  combinarPelicula,
+} from "../../utils/normalizarPelicula";
 import { COLORES, RADIOS, ESPACIADO } from "../../styles/tokens";
 
 export default function MovieDetailPage({
@@ -19,7 +23,7 @@ export default function MovieDetailPage({
 }) {
   const idConsulta = movieId ?? peliculaInicial?.id;
   const [detalle, setDetalle] = useState(peliculaInicial);
-  const [cargando, setCargando] = useState(!peliculaInicial);
+  const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
     if (!idConsulta) return;
@@ -28,12 +32,13 @@ export default function MovieDetailPage({
     async function cargarDetalle() {
       try {
         setCargando(true);
-        const data = await obtenerDetallePelicula(idConsulta);
-        if (activo && data) {
-          setDetalle((prev) => ({ ...prev, ...data }));
+        const data = await movieService.getMovieDetail(idConsulta);
+        const normalizada = normalizarPelicula(data);
+        if (activo && normalizada) {
+          setDetalle((prev) => combinarPelicula(prev, normalizada));
         }
       } catch {
-        // Si falla la petición de detalle, se conservan los datos iniciales
+        // Si falla el detalle, mantiene la información básica que ya llegó en peliculaInicial
       } finally {
         if (activo) setCargando(false);
       }
@@ -61,7 +66,6 @@ export default function MovieDetailPage({
 
   return (
     <ScreenTemplate>
-      {/* Cabecera con backdrop y controles superiores */}
       <View style={styles.hero}>
         {bannerUri ? (
           <Image
@@ -86,7 +90,6 @@ export default function MovieDetailPage({
         </View>
       </View>
 
-      {/* Bloque principal: Póster + Título + Puntuación */}
       <View style={styles.cuerpo}>
         <View style={styles.encabezadoPelicula}>
           {detalle.poster ? (
@@ -109,7 +112,6 @@ export default function MovieDetailPage({
           </View>
         </View>
 
-        {/* Géneros */}
         {detalle.generos?.length > 0 && (
           <View style={styles.generos}>
             {detalle.generos.map((g) => (
@@ -118,7 +120,6 @@ export default function MovieDetailPage({
           </View>
         )}
 
-        {/* Botón de tráiler */}
         <View style={styles.accionTrailer}>
           <TrailerButton
             trailerUrl={detalle.trailerUrl}
@@ -126,10 +127,11 @@ export default function MovieDetailPage({
           />
         </View>
 
-        {/* Sinopsis */}
         <View style={styles.bloque}>
           <Text style={styles.subtitulo}>Sinopsis</Text>
-          <Text style={styles.sinopsis}>{detalle.sinopsis}</Text>
+          <Text style={styles.sinopsis}>
+            {detalle.sinopsis || "Sin descripción disponible."}
+          </Text>
         </View>
 
         {cargando ? (

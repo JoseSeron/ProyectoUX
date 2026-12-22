@@ -6,7 +6,7 @@ export default function App() {
   const [peliculaSeleccionada, setPeliculaSeleccionada] = useState(null);
   const [favoritosIds, setFavoritosIds] = useState([]);
 
-  // Lógica temporal para que Aaron la cambie
+  // En la integración final, Aarón reemplaza esto por movieService.addFavorite / removeFavorite
   const alternarFavorito = (pelicula) => {
     setFavoritosIds((prev) =>
       prev.includes(pelicula.id)
