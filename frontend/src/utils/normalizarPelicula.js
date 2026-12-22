@@ -60,7 +60,8 @@ function extraerTrailer(base) {
     }
   }
 
-  if (!trailerUrl && trailerKey) {
+  // Si hay clave se usa siempre, porque el trailerUrl del backend llega mal escrito
+  if (trailerKey) {
     trailerUrl = `https://www.youtube.com/watch?v=${trailerKey}`;
   }
 
